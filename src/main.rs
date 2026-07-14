@@ -67,7 +67,7 @@ fn main() {
     );
     let file = std::fs::File::open(filename).unwrap();
 
-    let logs = analysis::read_log(file, analysis::ReadMode::All, &vec![]);
+    let logs = analysis::read_log(file, analysis::ReadMode::All, &[]);
     println!("got logs:");
     logs.iter().for_each(|parsed| println!("  {:?}", parsed));
 }

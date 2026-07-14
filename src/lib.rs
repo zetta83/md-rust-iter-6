@@ -10,15 +10,17 @@ pub enum ReadMode {
     Exchanges,
 }
 
+type TLines<R> = std::iter::Filter<
+    std::io::Lines<std::io::BufReader<R>>,
+    fn(&Result<String, std::io::Error>) -> bool,
+>;
+
 /// Итератор, на выходе которого - строки распарсенной структуры данных.
 /// Дженерик по типу читателя `R`, а не trait-объект - не нужен ни `Box`, ни
 /// отдельный супер-трейт вроде `MyReader` для обхода `E0225`
 #[derive(Debug)]
 pub struct LogIterator<R> {
-    lines: std::iter::Filter<
-        std::io::Lines<std::io::BufReader<R>>,
-        fn(&Result<String, std::io::Error>) -> bool,
-    >,
+    lines: TLines<R>,
     parser: LogLineParser,
 }
 impl<R: std::io::Read> LogIterator<R> {
@@ -87,9 +89,9 @@ pub fn read_log<R: std::io::Read>(
 mod test {
     use super::*;
 
-    const SOURCE1: &'static str = r#"System::Error NetworkError "url unknown" requestid=1"#;
+    const SOURCE1: &str = r#"System::Error NetworkError "url unknown" requestid=1"#;
 
-    const SOURCE: &'static str = r#"
+    const SOURCE: &str = r#"
 System::Error NetworkError "network interface is down" requestid=1
 App::Error SystemError "network" requestid=1
 System::Trace SendRequest "CreateUser{\"user_id\": 10, \"authrized_capital\": 1000,}" requestid=2
@@ -156,9 +158,9 @@ App::Journal BuyAsset UserBacket{"user_id":"Alice","backet":Backet{"asset_id":"m
     #[test]
     fn test_all() {
         let refcell1 = SOURCE1.as_bytes();
-        assert_eq!(read_log(refcell1, ReadMode::All, &vec![]).len(), 1);
+        assert_eq!(read_log(refcell1, ReadMode::All, &[]).len(), 1);
         let refcell = SOURCE.as_bytes();
-        let all_parsed = read_log(refcell, ReadMode::All, &vec![]);
+        let all_parsed = read_log(refcell, ReadMode::All, &[]);
         println!("all parsed:");
         all_parsed
             .iter()
@@ -168,7 +170,7 @@ App::Journal BuyAsset UserBacket{"user_id":"Alice","backet":Backet{"asset_id":"m
         assert_eq!(all_parsed.len(), SOURCE.lines().count() - 2 - 7);
 
         let refcell = SOURCE.as_bytes();
-        let error_parsed = read_log(refcell, ReadMode::Errors, &vec![]);
+        let error_parsed = read_log(refcell, ReadMode::Errors, &[]);
         println!("error parsed:");
         error_parsed
             .iter()
