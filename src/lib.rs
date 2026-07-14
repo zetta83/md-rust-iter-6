@@ -10,23 +10,18 @@ pub enum ReadMode {
     Exchanges,
 }
 
-/// Для `Box<dyn много трейтов, помимо auto-трейтов>`, (`rustc E0225`)
-/// `only auto traits can be used as additional traits in a trait object`
-/// `consider creating a new trait with all of these as supertraits and using that trait here instead`
-pub trait MyReader: std::io::Read + std::fmt::Debug + 'static {}
-
-impl<T: std::io::Read + std::fmt::Debug + 'static> MyReader for T {}
-// подсказка: вместо trait-объекта можно дженерик
-/// Итератор, на выходе которого - строки распарсенной структуры данных
+/// Итератор, на выходе которого - строки распарсенной структуры данных.
+/// Дженерик по типу читателя `R`, а не trait-объект - не нужен ни `Box`, ни
+/// отдельный супер-трейт вроде `MyReader` для обхода `E0225`
 #[derive(Debug)]
-struct LogIterator {
+pub struct LogIterator<R> {
     lines: std::iter::Filter<
-        std::io::Lines<std::io::BufReader<Box<dyn MyReader>>>,
+        std::io::Lines<std::io::BufReader<R>>,
         fn(&Result<String, std::io::Error>) -> bool,
     >,
 }
-impl LogIterator {
-    fn new(r: Box<dyn MyReader>) -> Self {
+impl<R: std::io::Read> LogIterator<R> {
+    fn new(r: R) -> Self {
         use std::io::BufRead;
 
         Self {
@@ -42,7 +37,7 @@ impl LogIterator {
         }
     }
 }
-impl Iterator for LogIterator {
+impl<R: std::io::Read> Iterator for LogIterator<R> {
     type Item = parse::LogLine;
     fn next(&mut self) -> Option<Self::Item> {
         let line = self.lines.next()?.ok()?;
@@ -51,8 +46,9 @@ impl Iterator for LogIterator {
     }
 }
 
-/// Принимает поток байт, отдаёт отфильтрованные и распарсенные логи
-pub fn read_log(input: Box<dyn MyReader>, mode: ReadMode, request_ids: &[u32]) -> Vec<LogLine> {
+/// Принимает поток байт (любой `R: std::io::Read`), отдаёт отфильтрованные и
+/// распарсенные логи
+pub fn read_log<R: std::io::Read>(input: R, mode: ReadMode, request_ids: &[u32]) -> Vec<LogLine> {
     LogIterator::new(input)
         .filter(|log| {
             if !request_ids.is_empty() && !request_ids.contains(&log.request_id) {
@@ -153,10 +149,10 @@ App::Journal BuyAsset UserBacket{"user_id":"Alice","backet":Backet{"asset_id":"m
 
     #[test]
     fn test_all() {
-        let refcell1 = Box::new(SOURCE1.as_bytes());
-        assert_eq!(read_log(refcell1.clone(), ReadMode::All, &vec![]).len(), 1);
-        let refcell = Box::new(SOURCE.as_bytes());
-        let all_parsed = read_log(refcell.clone(), ReadMode::All, &vec![]);
+        let refcell1 = SOURCE1.as_bytes();
+        assert_eq!(read_log(refcell1, ReadMode::All, &vec![]).len(), 1);
+        let refcell = SOURCE.as_bytes();
+        let all_parsed = read_log(refcell, ReadMode::All, &vec![]);
         println!("all parsed:");
         all_parsed
             .iter()
@@ -165,8 +161,8 @@ App::Journal BuyAsset UserBacket{"user_id":"Alice","backet":Backet{"asset_id":"m
         // второе число - число пустых строк, которые оставлены для удобства чтения
         assert_eq!(all_parsed.len(), SOURCE.lines().count() - 2 - 7);
 
-        let refcell = Box::new(SOURCE.as_bytes());
-        let error_parsed = read_log(refcell.clone(), ReadMode::Errors, &vec![]);
+        let refcell = SOURCE.as_bytes();
+        let error_parsed = read_log(refcell, ReadMode::Errors, &vec![]);
         println!("error parsed:");
         error_parsed
             .iter()

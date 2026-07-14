@@ -14,7 +14,6 @@
 //  -- по ошибкам
 //  -- по изменению счёта (купить/продать)
 
-use analysis::MyReader;
 use analysis::parse::Announcements;
 
 // Модель данных:
@@ -66,7 +65,7 @@ fn main() {
         filename,
         std::env::current_dir().unwrap().to_string_lossy()
     );
-    let file = Box::new(std::fs::File::open(filename).unwrap()) as Box<dyn MyReader>;
+    let file = std::fs::File::open(filename).unwrap();
 
     let logs = analysis::read_log(file, analysis::ReadMode::All, &vec![]);
     println!("got logs:");
