@@ -701,6 +701,7 @@ fn alt8<
 
 /// Комбинатор для применения дочернего парсера N раз
 /// (аналог `take` из `nom`)
+#[derive(Debug)]
 struct Take<T> {
     count: usize,
     parser: T,
@@ -1418,22 +1419,21 @@ impl Parsable for LogLine {
 }
 
 /// Парсер строки логов
+#[derive(Debug)]
 pub struct LogLineParser {
-    parser: std::sync::OnceLock<<LogLine as Parsable>::Parser>,
+    parser: <LogLine as Parsable>::Parser,
 }
 impl LogLineParser {
+    pub fn new() -> Self {
+        Self {
+            parser: <LogLine as Parsable>::parser(),
+        }
+    }
+
     pub fn parse<'a>(&self, input: &'a str) -> Result<(&'a str, LogLine), ()> {
-        self.parser
-            .get_or_init(|| <LogLine as Parsable>::parser())
-            .parse(input)
+        self.parser.parse(input)
     }
 }
-// подсказка: singleton, без которого можно обойтись
-// парсеры не страшно вытащить в pub
-/// Единожды собранный парсер логов
-pub static LOG_LINE_PARSER: LogLineParser = LogLineParser {
-    parser: std::sync::OnceLock::new(),
-};
 
 #[cfg(test)]
 mod test {

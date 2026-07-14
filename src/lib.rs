@@ -19,6 +19,7 @@ pub struct LogIterator<R> {
         std::io::Lines<std::io::BufReader<R>>,
         fn(&Result<String, std::io::Error>) -> bool,
     >,
+    parser: LogLineParser,
 }
 impl<R: std::io::Read> LogIterator<R> {
     fn new(r: R) -> Self {
@@ -34,6 +35,7 @@ impl<R: std::io::Read> LogIterator<R> {
                         .map(|line| line.trim().is_empty())
                         .unwrap_or(false)
                 }),
+            parser: LogLineParser::new(),
         }
     }
 }
@@ -41,7 +43,7 @@ impl<R: std::io::Read> Iterator for LogIterator<R> {
     type Item = parse::LogLine;
     fn next(&mut self) -> Option<Self::Item> {
         let line = self.lines.next()?.ok()?;
-        let (remaining, result) = LOG_LINE_PARSER.parse(line.trim()).ok()?;
+        let (remaining, result) = self.parser.parse(line.trim()).ok()?;
         remaining.trim().is_empty().then_some(result)
     }
 }
