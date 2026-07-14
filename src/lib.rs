@@ -50,7 +50,11 @@ impl<R: std::io::Read> Iterator for LogIterator<R> {
 
 /// Принимает поток байт (любой `R: std::io::Read`), отдаёт отфильтрованные и
 /// распарсенные логи
-pub fn read_log<R: std::io::Read>(input: R, mode: ReadMode, request_ids: &[u32]) -> Vec<LogLine> {
+pub fn read_log<R: std::io::Read>(
+    input: R,
+    mode: ReadMode,
+    request_ids: &[std::num::NonZeroU32],
+) -> Vec<LogLine> {
     LogIterator::new(input)
         .filter(|log| {
             if !request_ids.is_empty() && !request_ids.contains(&log.request_id) {
